@@ -1,13 +1,15 @@
 // Offline support. The site's own files are always fetched fresh when there is a connection,
 // so a new version shows up on the next load; the saved copy is only used when offline.
-const CACHE = 'mitra-v1';
+const CACHE = 'mitra-v3';
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'favicon.ico',
-  'js/main.js', 'js/bot.js', 'js/face.js', 'js/speech.js', 'js/visemes.js', 'js/brain.js', 'js/interact.js', 'js/sfx.js',
+  'js/main.js', 'js/bot.js', 'js/worker.js', 'js/face.js', 'js/speech.js', 'js/visemes.js', 'js/brain.js', 'js/interact.js', 'js/sfx.js', 'js/icons.js',
   'assets/mascot.json', 'assets/head.png', 'assets/hands.png', 'assets/back.png',
   'icons/icon-192.png', 'icons/icon-512.png',
   'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js',
   'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js',
+  'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js',
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,8 +1,10 @@
 // The 3D mascot: loads the model, then animates everything procedurally.
 // There are no animation clips. The body hovers, leans and looks around, and the arms ride on springs.
+// A second character, the safety worker, can stand in for the robot; it shares the movement, touch and powers.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Face } from './face.js';
+import { Worker, MODEL_HEIGHT } from './worker.js';
 
 const DEG = Math.PI / 180;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -96,7 +98,25 @@ export class Bot {
     this.raycaster = new THREE.Raycaster();
     this.pickables = [];
     this.ready = false;
+
+    this.character = 'bot';
+    this.worker = null;
+    this.workerHeight = 0.66;
+    this.edge = { x: 1, y: 1 };       // half the visible width and height at the bot's depth
+    this.camDist = 2;
+    this.move = null;                 // a power in progress: hero landing or fly-across
+    this.flyYaw = 0;
+    this.flyPitch = 0;
+    this.jet = 0;                     // the worker's boot jets, 0 to 1
+    this.boostT = 0;
+    this.ringT = 9;
+    this.onPower = null;              // told about 'whoosh' and 'slam' so the page can add sound and shake
   }
+
+  // The face of whichever character is showing.
+  get face() { return this.character === 'worker' && this.worker ? this.worker.face : this.botFace; }
+
+  get isWorker() { return this.character === 'worker' && !!this.worker; }
 
   async load(base = 'assets/') {
     const data = await (await fetch(base + 'mascot.json')).json();
@@ -132,8 +152,8 @@ export class Bot {
       if (name === 'head') material = materials.head;
       else if (name === 'back') material = materials.back;
       else if (name === 'face') {
-        this.face = new Face(geo);
-        material = this.face.material;
+        this.botFace = new Face(geo);
+        material = this.botFace.material;
       }
 
       const mesh = new THREE.Mesh(geo, material);
@@ -215,6 +235,56 @@ export class Bot {
       this.body.add(m);
       return m;
     });
+    this.flameGeo = geo;
+  }
+
+  // Swaps the character on stage. The worker's model is only downloaded the first time it is chosen.
+  async setCharacter(name, base = 'assets/') {
+    if (name === 'worker' && !this.worker) {
+      const worker = new Worker();
+      await worker.load(base + 'worker.glb');
+      // Jets under the boots, lit while flying.
+      worker.jets = [0.1, -0.1].map((x) => {
+        const m = new THREE.Mesh(this.flameGeo, this.flameMaterial);
+        m.position.set(x, -MODEL_HEIGHT / 2 + 0.03, -0.03);
+        m.rotation.x = Math.PI / 2;
+        m.visible = false;
+        worker.group.add(m);
+        return m;
+      });
+      worker.group.visible = false;
+      this.root.add(worker.group);
+      this.worker = worker;
+    }
+    this.character = name === 'worker' ? 'worker' : 'bot';
+    this.body.visible = this.character === 'bot';
+    if (this.worker) this.worker.group.visible = this.character === 'worker';
+    this.move = null;
+    this.gesture = null;
+    this.place();
+  }
+
+  // Brings the character in from above with a hard landing.
+  dropIn() {
+    if (!this.ready) return;
+    this.gesture = null;
+    this.pos.set(this.home.x, this.edge.y + 0.6, 0);
+    this.vel.set(0, 0, 0);
+    this.move = { name: 'landing', t: 0.95, from: this.pos.clone(), stage: 1 };
+  }
+
+  // Where the character rests: the robot hovers mid-stage, the worker stands on the floor.
+  place() {
+    if (this.isWorker) {
+      const room = this.edge.y - 0.03 - this.groundY;
+      const scale = Math.min(0.6, room / MODEL_HEIGHT);
+      this.worker.group.scale.setScalar(scale);
+      this.workerHeight = scale * MODEL_HEIGHT;
+      this.home.set(0, this.groundY + this.workerHeight / 2, 0);
+    } else {
+      this.home.set(0, 0, 0);
+    }
+    if (!this.dragging) this.target.copy(this.home);
   }
 
   buildShadow() {
@@ -227,10 +297,26 @@ export class Bot {
     grad.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, 128, 128);
-    const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0xff8228, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const map = new THREE.CanvasTexture(c);
+    const mat = new THREE.MeshBasicMaterial({ map, color: 0xff8228, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
     this.shadow.rotation.x = -Math.PI / 2;
     this.scene.add(this.shadow);
+
+    // A plain dark shadow for the character that stands on the floor.
+    this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false }));
+    this.blob.rotation.x = -Math.PI / 2;
+    this.blob.visible = false;
+    this.scene.add(this.blob);
+
+    // Shock ring thrown out by a hard landing.
+    this.ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.82, 1, 56),
+      new THREE.MeshBasicMaterial({ color: 0xff8228, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }),
+    );
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.visible = false;
+    this.scene.add(this.ring);
   }
 
   resize(width, height) {
@@ -250,7 +336,18 @@ export class Bot {
     const halfH = dist * tan;
     this.bounds.y = Math.max(0.05, halfH - 0.24);
     this.bounds.x = Math.max(0.05, halfH * aspect - 0.24);
-    this.groundY = -Math.min(0.42, halfH - 0.04);
+    // The floor sits just above the row of reaction buttons, so feet and the glow are never hidden behind it.
+    const clear = Math.min(0.3, 84 / height) * 2 * halfH;
+    this.groundY = Math.max(-Math.min(0.42, halfH - 0.04), -halfH + clear);
+    this.edge.x = halfH * aspect;
+    this.edge.y = halfH;
+    this.camDist = dist;
+    this.place();
+
+    // Where the floor meets the back of the scene, as a fraction of the stage height, for the backdrop to line up with.
+    const far = new THREE.Vector3(0, this.groundY, -2.2).project(this.camera);
+    this.horizon = (1 - far.y) / 2;
+    this.onResize?.();
   }
 
   // ------------------------------------------------------------ Pointer help
@@ -264,9 +361,21 @@ export class Bot {
   pick(clientX, clientY) {
     if (!this.ready) return null;
     this.raycaster.setFromCamera(this.ndc(clientX, clientY), this.camera);
+    if (this.isWorker) {
+      const hit = this.raycaster.intersectObjects(this.worker.pickables, false)[0];
+      if (!hit) return null;
+      const local = this.root.worldToLocal(hit.point.clone());
+      const h = this.workerHeight, y = local.y / h;
+      let part = 'body';
+      if (y > 0.08) part = y < 0.27 && Math.abs(local.x) < 0.14 * h && local.z > 0 ? 'face' : 'head';
+      else if (Math.abs(local.x) > 0.16 * h) part = local.x > 0 ? 'armL' : 'armR';
+      return { part, local, pet: part === 'head' && y > 0.28 };
+    }
     const hit = this.raycaster.intersectObjects(this.pickables, false)[0];
     if (!hit) return null;
-    return { part: hit.object.userData.part, local: this.root.worldToLocal(hit.point.clone()) };
+    const local = this.root.worldToLocal(hit.point.clone());
+    const part = hit.object.userData.part;
+    return { part, local, pet: part === 'head' && local.y > 0.07 };
   }
 
   // The point under the pointer on a plane facing the camera at depth z.
@@ -278,7 +387,7 @@ export class Bot {
   }
 
   // Where the top of the bot is on the page, for floating emotes.
-  screenPosition(yOffset = 0.24) {
+  screenPosition(yOffset = this.isWorker ? this.workerHeight / 2 : 0.24) {
     const v = this.pos.clone();
     v.y += yOffset;
     v.project(this.camera);
@@ -293,6 +402,7 @@ export class Bot {
   }
 
   startDrag(clientX, clientY) {
+    this.move = null;
     this.dragging = true;
     this.grab = this.worldAt(clientX, clientY, 0).sub(this.pos);
   }
@@ -312,7 +422,7 @@ export class Bot {
 
   // ------------------------------------------------------------------ Actions
 
-  setExpression(name, hold = 0) { if (this.face) this.face.setExpression(name, hold); }
+  setExpression(name, hold = 0) { this.face?.setExpression(name, hold); }
 
   // Colour of the thruster flames, the light they throw and the glow on the floor.
   setFlameColor(hex) {
@@ -321,6 +431,7 @@ export class Bot {
     this.flameMaterial.uniforms.uCore.value.copy(c).lerp(new THREE.Color(1, 1, 1), 0.75);
     this.thrusterLight.color.copy(c);
     this.shadow.material.color.copy(c);
+    this.ring.material.color.copy(c);
   }
 
   play(name, mirror = false) {
@@ -328,11 +439,95 @@ export class Bot {
     this.gesture = { name, t: 0, duration: GESTURES[name], mirror };
   }
 
-  get isGesturing() { return !!this.gesture; }
+  get isGesturing() { return !!this.gesture || !!this.move; }
 
-  hop(strength = 1) { this.vel.y += 1.5 * strength; }
+  hop(strength = 1) { this.vel.y += (this.isWorker ? 2.1 : 1.5) * strength; }
 
-  boost() { this.thrust = 1.6; this.vel.y += 1.1; }
+  boost() {
+    this.thrust = 1.6;
+    this.boostT = 0.55;
+    this.vel.y += this.isWorker ? 3.2 : 1.1;
+  }
+
+  // Powers: 'landing' shoots up out of sight and slams back down; 'flyby' flies across the screen and returns.
+  power(name) {
+    if (!this.ready || this.move || this.dragging || (name !== 'landing' && name !== 'flyby')) return false;
+    this.gesture = null;
+    this.move = { name, t: 0, from: this.pos.clone(), stage: -1 };
+    return true;
+  }
+
+  // Moves the character along the path of the power in progress. Returns how it should hold itself, or null.
+  stepPower(dt) {
+    const M = this.move;
+    if (!M) return null;
+    M.t += dt;
+    const t = M.t, E = this.edge, H = this.home, P = this.pos;
+    const prev = P.clone();
+    const seg = (a, b) => clamp((t - a) / (b - a), 0, 1);
+    // How far to the side is out of sight at a given depth.
+    const out = (z) => (E.x * (this.camDist - z)) / this.camDist + 0.5;
+    const top = E.y + 0.6;
+    let pose = 'fly', yaw = 0, pitch = 0, jet = 1, stage = 0, done = false;
+
+    if (M.name === 'landing') {
+      const landY = this.isWorker ? H.y : this.groundY + 0.3;
+      if (t < 0.6) {
+        const u = seg(0, 0.6);
+        P.set(lerp(M.from.x, H.x, u), lerp(M.from.y, top, u * u), 0);
+      } else if (t < 0.95) {
+        stage = 1;
+        P.set(H.x, top, 0);
+      } else if (t < 1.2) {
+        stage = 2; pose = 'fall'; jet = 0;
+        const u = seg(0.95, 1.2);
+        P.set(H.x, lerp(top, landY, u * u), 0);
+      } else if (t < 2.3) {
+        stage = 3; pose = 'land'; jet = 0;
+        P.set(H.x, landY, 0);
+      } else done = true;
+    } else {
+      const far = -1.3, near = 0.4;
+      if (t < 0.75) {
+        const u = seg(0, 0.75);
+        P.set(lerp(M.from.x, out(0), u * u), M.from.y + Math.sin(u * Math.PI * 0.5) * 0.22, 0);
+        yaw = 90; pitch = 80 * smooth(u * 2.2);
+      } else if (t < 1.95) {
+        stage = 1; yaw = -90; pitch = 82;
+        const u = seg(0.75, 1.95);
+        P.set(lerp(out(far), -out(far), u), -E.y * 0.05 + Math.sin(u * Math.PI) * 0.12, far);
+      } else if (t < 2.95) {
+        stage = 2; yaw = 90; pitch = 82;
+        const u = seg(1.95, 2.95);
+        P.set(lerp(-out(near), out(near), u), E.y * 0.3 - Math.sin(u * Math.PI) * 0.08, near);
+      } else if (t < 4.05) {
+        stage = 3;
+        const u = seg(2.95, 4.05), e = 1 - (1 - u) * (1 - u);
+        P.set(lerp(-out(0), H.x, e), lerp(H.y + 0.3, H.y, smooth(u)), 0);
+        const settle = 1 - smooth((u - 0.5) / 0.5);
+        yaw = 90 * settle; pitch = 80 * settle; jet = settle;
+        if (u > 0.92) pose = null;
+      } else done = true;
+    }
+
+    if (done) {
+      this.move = null;
+      this.vel.set(0, 0, 0);
+      return null;
+    }
+    if (stage !== M.stage) {
+      M.stage = stage;
+      if (M.name === 'landing' && stage === 3) {
+        this.ringT = 0;
+        this.ring.position.set(P.x, this.groundY + 0.004, 0);
+        this.onPower?.('slam');
+      } else if (M.name === 'flyby' || stage === 0) {
+        this.onPower?.('whoosh');
+      }
+    }
+    if (dt > 0) this.vel.copy(P).sub(prev).divideScalar(dt).clampLength(0, 3);
+    return { pose, yaw, pitch, jet };
+  }
 
   glanceAt(yawDeg, pitchDeg, seconds = 1.2) {
     this.glance = { yaw: yawDeg, pitch: pitchDeg, until: this.time + seconds };
@@ -352,21 +547,35 @@ export class Bot {
     this.sleepBlend = lerp(this.sleepBlend, this.asleep ? 1 : 0, damp(3, dt));
     const awake = 1 - this.sleepBlend;
 
-    // Float towards the target on a soft spring, so the bot overshoots a touch and settles.
-    const k = this.dragging ? 150 : 46;
-    const c = this.dragging ? 19 : 9.5;
-    const goal = this.target.clone();
-    goal.y -= this.sleepBlend * 0.05;
-    this.vel.addScaledVector(goal.sub(this.pos), k * dt).multiplyScalar(Math.max(0, 1 - c * dt));
-    this.pos.addScaledVector(this.vel, dt);
+    const isWorker = this.isWorker;
+    const power = this.stepPower(dt);
+    let airborne = false;
+    if (!power) {
+      // Float towards the target on a soft spring, so the bot overshoots a touch and settles.
+      const k = this.dragging ? 150 : 46;
+      const c = this.dragging ? 19 : 9.5;
+      const goal = this.target.clone();
+      if (!isWorker) goal.y -= this.sleepBlend * 0.05;
+      this.vel.addScaledVector(goal.sub(this.pos), k * dt).multiplyScalar(Math.max(0, 1 - c * dt));
+      this.pos.addScaledVector(this.vel, dt);
+      if (isWorker) {
+        // The worker stands on the floor: no sinking through it, and no bounce.
+        if (this.pos.y <= this.home.y) { this.pos.y = this.home.y; this.vel.y = Math.max(0, this.vel.y); }
+        airborne = this.dragging || this.pos.y > this.home.y + 0.015;
+      }
+    }
+    this.flyYaw = lerp(this.flyYaw, power ? power.yaw : 0, damp(10, dt));
+    this.flyPitch = lerp(this.flyPitch, power ? power.pitch : 0, damp(10, dt));
+    this.boostT = Math.max(0, this.boostT - dt);
 
-    const bob = Math.sin(t * 0.42 * Math.PI * 2) * 0.02 * lerp(0.5, 1, awake) + wobble(t * 0.5, 1) * 0.008;
-    this.root.position.set(this.pos.x + wobble(t * 0.4, 2) * 0.007, this.pos.y + bob, this.pos.z);
+    const still = isWorker || power ? 0 : 1;
+    const bob = (Math.sin(t * 0.42 * Math.PI * 2) * 0.02 * lerp(0.5, 1, awake) + wobble(t * 0.5, 1) * 0.008) * still;
+    this.root.position.set(this.pos.x + wobble(t * 0.4, 2) * 0.007 * still, this.pos.y + bob, this.pos.z);
 
     // Lean into movement.
     const lk = damp(7, dt);
-    this.roll = lerp(this.roll, clamp(-this.vel.x * 20, -30, 30), lk);
-    this.pitch = lerp(this.pitch, clamp(-this.vel.y * 9, -18, 18), lk);
+    this.roll = lerp(this.roll, power ? 0 : clamp(-this.vel.x * 20, -30, 30), lk);
+    this.pitch = lerp(this.pitch, power ? 0 : clamp(-this.vel.y * 9, -18, 18), lk);
 
     // Look: at the pointer while it is around, otherwise at the viewer.
     if (this.pointer.active && t > this.pointer.until) this.pointer.active = false;
@@ -413,6 +622,7 @@ export class Bot {
 
     // Gesture on top.
     let spin = 0;
+    let gestureName = null, gestureTime = 0;
     if (this.gesture) {
       const G = this.gesture;
       G.t += dt;
@@ -421,6 +631,7 @@ export class Bot {
       } else {
         let p = gesturePose(G.name, G.t, G.duration);
         if (G.mirror) p = mirrorPose(p);
+        gestureName = G.name; gestureTime = G.t;
         const w = p.w;
         lSwing = lerp(lSwing, p.lSwing, w); rSwing = lerp(rSwing, p.rSwing, w);
         lFlap = lerp(lFlap, p.lFlap, w); rFlap = lerp(rFlap, p.rFlap, w);
@@ -436,6 +647,26 @@ export class Bot {
     S.lFlap.step(lFlap, K, Dm, dt); S.rFlap.step(rFlap, K, Dm, dt);
     S.lReach.step(lReach, K, Dm, dt); S.rReach.step(rReach, K, Dm, dt);
 
+    // In flight the robot turns to face where it is going; after a slam it throws its arms out.
+    ex += this.flyPitch * 0.62;
+    ey += this.flyYaw * 0.72;
+    if (power && power.pose === 'land') { by -= 0.03; ex += 12; }
+
+    if (isWorker) {
+      const W = this.worker;
+      W.group.rotation.set(this.flyPitch * DEG, (this.flyYaw + this.lookYaw * 0.3 * (power ? 0 : 1) + spin) * DEG, (airborne ? this.roll * 0.6 : 0) * DEG, 'YXZ');
+      W.update(dt, {
+        power: power ? power.pose : null, airborne, velX: this.vel.x, asleep: this.asleep, talk,
+        gesture: gestureName, gestureTime, lookYaw: this.lookYaw * 0.7, lookPitch: this.lookPitch, mouth: this.mouth,
+      });
+      this.jet = lerp(this.jet, power ? power.jet : (this.boostT > 0 ? 1 : 0), damp(12, dt));
+      W.jets.forEach((f, i) => {
+        const n = 1 + wobble(t * 23, 8 + i) * 0.25;
+        f.visible = this.jet > 0.02;
+        f.scale.set(0.07 * (1.4 - 0.4 * n), 0.07 * (1.4 - 0.4 * n), 0.55 * this.jet * n);
+      });
+    }
+
     this.body.position.set(bx, by, 0);
     this.body.rotation.set(ex * DEG, (ey + spin) * DEG, ez * DEG, 'YXZ');
     // Swing is around X, opening outward around Z, reaching forward around Y; the last two mirror per side.
@@ -443,8 +674,9 @@ export class Bot {
     this.armR.rotation.set(-clamp(S.rSwing.x, -60, 20) * DEG, S.rReach.x * DEG, -clamp(S.rFlap.x, 0, 130) * DEG, 'YXZ');
 
     // Thrusters work harder when climbing or accelerating.
-    const want = clamp(0.8 * lerp(0.45, 1, awake) + clamp(speed / 2.5, 0, 0.5) + clamp(this.vel.y * 0.5, -0.25, 0.5), 0.15, 1.6);
-    this.thrust = lerp(this.thrust, want, damp(5, dt));
+    let want = clamp(0.8 * lerp(0.45, 1, awake) + clamp(speed / 2.5, 0, 0.5) + clamp(this.vel.y * 0.5, -0.25, 0.5), 0.15, 1.6);
+    if (power) want = power.jet ? 1.7 : 0.5;
+    this.thrust = lerp(this.thrust, want, damp(power ? 12 : 5, dt));
     this.flameMaterial.uniforms.uTime.value = t;
     this.flames.forEach((f, i) => {
       const n = 1 + wobble(t * 23, 8 + i) * 0.25;
@@ -452,16 +684,33 @@ export class Bot {
       f.scale.set(wide, wide, 0.26 * this.thrust * n);
     });
     this.thrusterLight.position.set(this.root.position.x, this.root.position.y - 0.24, this.root.position.z - 0.05);
-    this.thrusterLight.intensity = 0.9 * this.thrust;
+    this.thrusterLight.intensity = isWorker ? 1.6 * this.jet : 0.9 * this.thrust;
 
     // Glow on the floor, tighter and brighter the lower the bot hovers.
     const height = clamp(this.root.position.y - this.groundY, 0.05, 1.2);
     const size = 0.5 + height * 0.5;
     this.shadow.position.set(this.root.position.x, this.groundY, this.root.position.z);
     this.shadow.scale.set(size, size, 1);
-    this.shadow.material.opacity = clamp(0.75 - height * 0.5, 0.12, 0.7) * (0.6 + 0.4 * this.thrust);
+    this.shadow.material.opacity = clamp(0.75 - height * 0.5, 0.12, 0.7) * (isWorker ? this.jet : 0.6 + 0.4 * this.thrust);
+    this.shadow.visible = this.root.position.z > -0.5;
 
-    this.face.update(dt, this.gaze, this.mouth);
+    // The worker's own shadow on the floor, fainter the higher it is.
+    const feet = clamp(this.root.position.y - this.workerHeight / 2 - this.groundY, 0, 2);
+    this.blob.visible = isWorker && this.root.position.z > -0.5;
+    this.blob.position.set(this.root.position.x, this.groundY + 0.002, this.root.position.z);
+    this.blob.scale.set(0.46 + feet * 0.3, 0.3 + feet * 0.2, 1);
+    this.blob.material.opacity = clamp(0.55 - feet * 0.7, 0, 0.55);
+
+    this.ringT += dt;
+    const ringLife = 0.7;
+    this.ring.visible = this.ringT < ringLife;
+    if (this.ring.visible) {
+      const u = this.ringT / ringLife, size = 0.12 + (1 - (1 - u) * (1 - u)) * 0.9;
+      this.ring.scale.set(size, size * 0.8, 1);
+      this.ring.material.opacity = (1 - u) * 0.9;
+    }
+
+    if (!isWorker) this.botFace.update(dt, this.gaze, this.mouth);
   }
 
   render() {

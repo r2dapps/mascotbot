@@ -5,6 +5,7 @@ import { Speech, stripTags } from './speech.js';
 import { Brain, BOT_NAME } from './brain.js';
 import { attachInteractions } from './interact.js';
 import * as sfx from './sfx.js';
+import { icon, TINT } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -16,6 +17,7 @@ const el = {
   mic: $('micBtn'), sound: $('soundBtn'), settingsBtn: $('settingsBtn'), settings: $('settings'), start: $('start'), startBtn: $('startBtn'),
   voiceSelect: $('voiceSelect'), voiceNote: $('voiceNote'), pitch: $('pitch'), pitchOut: $('pitchOut'), rate: $('rate'), rateOut: $('rateOut'),
   testVoice: $('testVoice'), swatches: $('swatches'), eyeCustom: $('eyeCustom'), flameSwatches: $('flameSwatches'), flameCustom: $('flameCustom'), bars: $('barsMouth'),
+  characters: $('characters'), backgrounds: $('backgrounds'),
 };
 
 const speech = new Speech();
@@ -60,13 +62,15 @@ function setStatus(text, stateName = '') {
   el.status.dataset.state = stateName;
 }
 
-function emote(symbol, count = 1) {
+// A little icon that floats up off the character.
+function emote(name, count = 1) {
   for (let i = 0; i < count; i++) {
     setTimeout(() => {
       const p = bot.screenPosition();
       const s = document.createElement('span');
       s.className = 'emote';
-      s.textContent = symbol;
+      s.innerHTML = icon(name);
+      if (TINT[name]) s.style.color = TINT[name];
       s.style.left = p.x + rand(-26, 26) + 'px';
       s.style.top = p.y + rand(-8, 8) + 'px';
       s.style.setProperty('--dx', rand(-40, 40) + 'px');
@@ -82,19 +86,23 @@ function act(name, hold = 3.5) {
     bot.play(name);
     const paired = { wave: 'happy', celebrate: 'excited', spin: 'excited', dance: 'excited', think: 'thinking' }[name];
     if (paired) bot.setExpression(paired, GESTURES[name]);
-    if (name === 'celebrate') { sfx.play('cheer'); emote('🎉', 3); }
+    if (name === 'celebrate') { sfx.play('cheer'); emote('party', 3); }
     else if (name === 'spin') sfx.play('whoosh');
-    else if (name === 'dance') emote('🎵', 3);
+    else if (name === 'dance') emote('music', 3);
+    return;
+  }
+  if (name === 'landing' || name === 'flyby') {
+    if (bot.power(name)) bot.setExpression(name === 'landing' ? 'angry' : 'excited', name === 'landing' ? 2.2 : 4);
     return;
   }
   if (name === 'boost') { bot.boost(); sfx.play('thrust'); return; }
   if (name === 'hop') { bot.hop(); return; }
   if (EXPRESSIONS[name]) {
     bot.setExpression(name, hold);
-    if (name === 'love') emote('❤️', 3);
-    else if (name === 'angry') emote('💢');
-    else if (name === 'sleepy') emote('💤');
-    else if (name === 'surprised') emote('❗');
+    if (name === 'love') emote('heart', 3);
+    else if (name === 'angry') emote('anger');
+    else if (name === 'sleepy') emote('zzz');
+    else if (name === 'surprised') emote('alert');
   }
 }
 
@@ -156,32 +164,35 @@ function onTouchEvent(type, detail = {}) {
   switch (type) {
     case 'tap':
       if (detail.part === 'head') {
-        bot.setExpression('happy', 1.6); bot.hop(0.55); sfx.play('giggle'); emote('✨');
+        bot.setExpression('happy', 1.6); bot.hop(0.55); sfx.play('giggle'); emote('sparkle');
         quip(['Hehe!', 'That tickles!', 'Boop!', 'Hee hee, again!']);
       } else if (detail.part === 'face') {
-        bot.setExpression('surprised', 1.1); bot.face.blink(2); sfx.play('boop'); emote('❗');
+        bot.setExpression('surprised', 1.1); bot.face.blink(2); sfx.play('boop'); emote('alert');
         quip(['Eep! My screen!', 'Hey, no fingerprints!', 'Oho! Right on my nose.']);
       } else if (detail.part === 'armL' || detail.part === 'armR') {
-        bot.play('wave', detail.part === 'armL'); bot.setExpression('happy', 2.2); sfx.play('boop'); emote('🖐️');
+        bot.play('wave', detail.part === 'armL'); bot.setExpression('happy', 2.2); sfx.play('boop'); emote('hand');
         quip(['High five!', 'Hello hello!', 'Up top!']);
+      } else if (bot.isWorker) {
+        bot.boost(); bot.setExpression('surprised', 1.2); sfx.play('thrust'); emote('flame');
+        quip(['Jet boots, go!', 'Whoa! Lift off!', 'Hey, that tickles!']);
       } else {
-        bot.boost(); bot.setExpression('surprised', 1.2); sfx.play('thrust'); emote('🔥');
+        bot.boost(); bot.setExpression('surprised', 1.2); sfx.play('thrust'); emote('flame');
         quip(['Careful, that part is hot!', 'Whoa! Thrusters!', 'Arre, that is my engine!']);
       }
       break;
 
     case 'doubletap':
-      act('spin'); emote('💫', 2);
+      act('spin'); emote('spin', 2);
       quip(['Wheee!', 'Round and round!', 'Again, again!']);
       break;
 
     case 'poked':
-      bot.setExpression('angry', 2.6); bot.play('shake'); sfx.play('angry'); emote('💢', 2);
+      bot.setExpression('angry', 2.6); bot.play('shake'); sfx.play('angry'); emote('anger', 2);
       quip(['Arre! Stop poking me, na!', 'Hey hey hey! One at a time!', 'Okay, okay, I felt that!']);
       break;
 
     case 'longpress':
-      bot.setExpression('wink', 1.8); sfx.play('boop'); emote('😉');
+      bot.setExpression('wink', 1.8); sfx.play('boop'); emote('wink');
       quip(['Our little secret.', 'I see you!']);
       break;
 
@@ -189,11 +200,11 @@ function onTouchEvent(type, detail = {}) {
       state.petting = true;
       bot.face.defaultExpression = 'love';
       bot.setExpression('love');
-      sfx.play('purr'); emote('❤️');
+      sfx.play('purr'); emote('heart');
       break;
 
     case 'pet':
-      sfx.play('purr'); emote('❤️');
+      sfx.play('purr'); emote('heart');
       break;
 
     case 'petend':
@@ -210,7 +221,7 @@ function onTouchEvent(type, detail = {}) {
 
     case 'dragend':
       if (detail.speed > 1.6) {
-        act('spin'); emote('💫', 3);
+        act('spin'); emote('spin', 3);
         quip(['Wheee! Again, again!', 'That was a fast one!']);
       } else {
         bot.setExpression('happy', 1.6); sfx.play('boop');
@@ -221,6 +232,22 @@ function onTouchEvent(type, detail = {}) {
 }
 
 attachInteractions(bot, el.canvas, onTouchEvent);
+
+// Sound and a jolt to go with the powers.
+bot.onPower = (kind) => {
+  if (kind === 'whoosh') { sfx.play('whoosh'); return; }
+  sfx.play('slam');
+  emote('burst', 2);
+  el.stage.classList.remove('shake');
+  void el.stage.offsetWidth;
+  el.stage.classList.add('shake');
+  bot.setExpression('happy', 2.5);
+};
+// Keep the backdrop's horizon where the 3D floor is.
+bot.onResize = () => el.stage.style.setProperty('--h', (bot.horizon * 100).toFixed(1) + '%');
+bot.onResize();
+
+for (const b of el.reactions.querySelectorAll('button[data-act]')) b.innerHTML = icon(b.dataset.act);
 
 el.reactions.addEventListener('click', (e) => {
   const button = e.target.closest('button[data-act]');
@@ -286,7 +313,7 @@ function renderChips() {
   el.chips.replaceChildren(...brain.chips().map((label) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = label;
+    b.textContent = label.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, '').trim();
     b.addEventListener('click', () => send(label));
     return b;
   }));
@@ -411,8 +438,8 @@ el.testVoice.addEventListener('click', () => say('Namaste! [wave] This is how I 
 el.settingsBtn.addEventListener('click', () => { fillVoices(); el.settings.showModal(); });
 el.settings.addEventListener('click', (e) => { if (e.target === el.settings) el.settings.close(); });
 
-// Look: eye colour, flame colour and mouth style, remembered between visits.
-const look = { eye: '#ff8a1f', flame: '#ff6a0d', bars: false };
+// Look: character, background, colours and mouth style, remembered between visits.
+const look = { eye: '#ff8a1f', flame: '#ff6a0d', bars: false, character: 'bot', bg: 'studio' };
 try { Object.assign(look, JSON.parse(localStorage.getItem('mascot.look') || '{}')); } catch { /* first visit */ }
 
 function applyLook(save = true) {
@@ -426,6 +453,11 @@ function applyLook(save = true) {
   const mark = (box, value) => box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.color === value)));
   mark(el.swatches, look.eye);
   mark(el.flameSwatches, look.flame);
+  const choose = (box, value) => box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.value === value)));
+  choose(el.characters, look.character);
+  choose(el.backgrounds, look.bg);
+  el.stage.dataset.bg = look.bg;
+  el.stage.dataset.char = bot.isWorker ? 'worker' : 'bot';
   if (save) { try { localStorage.setItem('mascot.look', JSON.stringify(look)); } catch { /* private mode */ } }
 }
 
@@ -439,6 +471,32 @@ function colourPicker(box, custom, key) {
 colourPicker(el.swatches, el.eyeCustom, 'eye');
 colourPicker(el.flameSwatches, el.flameCustom, 'flame');
 el.bars.addEventListener('change', () => { look.bars = el.bars.checked; applyLook(); });
+
+el.backgrounds.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-value]');
+  if (b) { look.bg = b.dataset.value; applyLook(); }
+});
+
+// Swap the character. The worker's model is fetched the first time it is picked.
+async function setCharacter(name, entrance = true) {
+  el.characters.classList.add('busy');
+  try {
+    await bot.setCharacter(name);
+    look.character = name;
+  } catch (err) {
+    console.error(err);
+    look.character = 'bot';
+    await bot.setCharacter('bot');
+    showBanner('That character could not be loaded. Check your connection and try again.', '', null, null);
+  }
+  el.characters.classList.remove('busy');
+  applyLook();
+  if (entrance && state.started) { wake(); bot.dropIn(); }
+}
+el.characters.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-value]');
+  if (b && b.dataset.value !== look.character && !el.characters.classList.contains('busy')) setCharacter(b.dataset.value);
+});
 
 // ------------------------------------------------------------------- Start
 
@@ -541,7 +599,7 @@ function frame(now) {
     }
     if (state.asleep) {
       state.petEmote -= dt;
-      if (state.petEmote <= 0) { emote('💤'); state.petEmote = 3.2; }
+      if (state.petEmote <= 0) { emote('zzz'); state.petEmote = 3.2; }
     }
 
     // Small signs of life while waiting.
@@ -559,7 +617,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-bot.load().then(() => {
+bot.load().then(async () => {
+  if (look.character === 'worker') await setCharacter('worker', false);
   applyLook(false);
   setStatus('Online');
   el.startBtn.disabled = false;

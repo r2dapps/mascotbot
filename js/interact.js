@@ -24,7 +24,7 @@ export function attachInteractions(bot, element, emit) {
     if (!down.mode && moved > TAP_MOVE) {
       clearTimeout(longTimer);
       // Rubbing the top of the head is petting. Grabbing anywhere else picks the bot up.
-      if (down.hit && down.hit.part === 'head' && down.hit.local.y > 0.07) {
+      if (down.hit && down.hit.pet) {
         down.mode = 'pet';
         emit('petstart');
       } else if (down.hit) {

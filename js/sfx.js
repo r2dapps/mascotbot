@@ -58,6 +58,7 @@ const SOUNDS = {
   purr: () => tone({ from: 300, to: 380, time: 0.3, type: 'triangle', gain: 0.07 }),
   yawn: () => tone({ from: 480, to: 230, time: 0.7, type: 'sine', gain: 0.08 }),
   whoosh: () => noise({}),
+  slam: () => { noise({ time: 0.4, from: 520, to: 60, gain: 0.24 }); tone({ from: 150, to: 38, time: 0.34, type: 'sine', gain: 0.26 }); },
   thrust: () => noise({ time: 0.5, from: 900, to: 180, gain: 0.1 }),
   pop: () => tone({ from: 880, to: 1320, time: 0.05, gain: 0.07 }),
   // One soft blip per word, used when the device has no voice.

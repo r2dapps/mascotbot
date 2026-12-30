@@ -85,23 +85,26 @@
     </header>
 
     <main id="stage" class="stage">
+      <div class="backdrop" aria-hidden="true"><i class="sky"></i><i class="ground"></i></div>
       <canvas id="view" aria-label="Mitra, a round white flying robot with a glowing screen face. Tap, pet or drag it."></canvas>
       <div id="emotes" class="emotes" aria-hidden="true"></div>
       <p id="hint" class="hint">Tap me · pet my head · drag me around</p>
       <p id="caption" class="caption" aria-live="polite"></p>
       <div id="reactions" class="reactions" role="group" aria-label="Reactions">
-        <button type="button" data-act="wave" aria-label="Wave">👋</button>
-        <button type="button" data-act="happy" aria-label="Happy">😄</button>
-        <button type="button" data-act="love" aria-label="Love">😍</button>
-        <button type="button" data-act="celebrate" aria-label="Celebrate">🎉</button>
-        <button type="button" data-act="dance" aria-label="Dance">💃</button>
-        <button type="button" data-act="spin" aria-label="Spin">🌀</button>
-        <button type="button" data-act="think" aria-label="Think">🤔</button>
-        <button type="button" data-act="surprised" aria-label="Surprised">😮</button>
-        <button type="button" data-act="wink" aria-label="Wink">😉</button>
-        <button type="button" data-act="sad" aria-label="Sad">😢</button>
-        <button type="button" data-act="angry" aria-label="Angry">😠</button>
-        <button type="button" data-act="sleepy" aria-label="Sleepy">😴</button>
+        <button type="button" data-act="wave" aria-label="Wave"></button>
+        <button type="button" data-act="landing" aria-label="Hero landing"></button>
+        <button type="button" data-act="flyby" aria-label="Fly across the screen"></button>
+        <button type="button" data-act="happy" aria-label="Happy"></button>
+        <button type="button" data-act="love" aria-label="Love"></button>
+        <button type="button" data-act="celebrate" aria-label="Celebrate"></button>
+        <button type="button" data-act="dance" aria-label="Dance"></button>
+        <button type="button" data-act="spin" aria-label="Spin"></button>
+        <button type="button" data-act="think" aria-label="Think"></button>
+        <button type="button" data-act="surprised" aria-label="Surprised"></button>
+        <button type="button" data-act="wink" aria-label="Wink"></button>
+        <button type="button" data-act="sad" aria-label="Sad"></button>
+        <button type="button" data-act="angry" aria-label="Angry"></button>
+        <button type="button" data-act="sleepy" aria-label="Sleepy"></button>
       </div>
     </main>
 
@@ -146,6 +149,24 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path class="wave" fill="none" d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </header>
+      <fieldset>
+        <legend>Character</legend>
+        <div id="characters" class="choices">
+          <button type="button" data-value="bot">Mitra the robot</button>
+          <button type="button" data-value="worker">Safety hero</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Background</legend>
+        <div id="backgrounds" class="choices">
+          <button type="button" data-value="studio">Studio</button>
+          <button type="button" data-value="site">Work site</button>
+          <button type="button" data-value="city">Night city</button>
+          <button type="button" data-value="sunset">Sunset</button>
+          <button type="button" data-value="space">Space</button>
+          <button type="button" data-value="factory">Factory</button>
+        </div>
+      </fieldset>
       <label>Voice
         <select id="voiceSelect"></select>
       </label>
@@ -169,7 +190,7 @@
         </div>
       </fieldset>
       <fieldset>
-        <legend>Thruster flame</legend>
+        <legend>Flame colour</legend>
         <div id="flameSwatches" class="swatches">
           <button type="button" data-color="#ff6a0d" style="--c:#ff6a0d" aria-label="Orange"></button>
           <button type="button" data-color="#2f9bff" style="--c:#2f9bff" aria-label="Blue"></button>
