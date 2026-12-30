@@ -195,10 +195,10 @@ export class Bot {
         uniform vec3 uCore;
         varying vec2 vUv;
         void main() {
-          float fade = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.6);
+          float fade = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.25);
           float flick = 0.85 + 0.15 * sin(uTime * 47.0 + vUv.y * 9.0);
-          vec3 col = mix(uColor, uCore, fade * fade * 0.7);
-          gl_FragColor = vec4(col * fade * flick * 1.5, fade);
+          vec3 col = mix(uColor, uCore, fade * fade * 0.55);
+          gl_FragColor = vec4(col * fade * flick * 1.7, 1.0);
           #include <colorspace_fragment>
         }`,
     });
@@ -443,15 +443,16 @@ export class Bot {
     this.armR.rotation.set(-clamp(S.rSwing.x, -60, 20) * DEG, S.rReach.x * DEG, -clamp(S.rFlap.x, 0, 130) * DEG, 'YXZ');
 
     // Thrusters work harder when climbing or accelerating.
-    const want = clamp(0.55 * lerp(0.5, 1, awake) + clamp(speed / 2.5, 0, 0.5) + clamp(this.vel.y * 0.5, -0.25, 0.5), 0.15, 1.6);
+    const want = clamp(0.8 * lerp(0.45, 1, awake) + clamp(speed / 2.5, 0, 0.5) + clamp(this.vel.y * 0.5, -0.25, 0.5), 0.15, 1.6);
     this.thrust = lerp(this.thrust, want, damp(5, dt));
     this.flameMaterial.uniforms.uTime.value = t;
     this.flames.forEach((f, i) => {
       const n = 1 + wobble(t * 23, 8 + i) * 0.25;
-      f.scale.set(0.016 * (2 - n), 0.016 * (2 - n), 0.085 * this.thrust * n);
+      const wide = 0.024 * (1.5 - 0.5 * n) * (0.8 + 0.25 * this.thrust);
+      f.scale.set(wide, wide, 0.26 * this.thrust * n);
     });
     this.thrusterLight.position.set(this.root.position.x, this.root.position.y - 0.24, this.root.position.z - 0.05);
-    this.thrusterLight.intensity = 0.5 * this.thrust;
+    this.thrusterLight.intensity = 0.9 * this.thrust;
 
     // Glow on the floor, tighter and brighter the lower the bot hovers.
     const height = clamp(this.root.position.y - this.groundY, 0.05, 1.2);
