@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0a0c13">
+  <meta name="description" content="Meet Mitra, a friendly flying mascot bot. Tap, pet and chat with a 3D character that talks back.">
+  <meta property="og:title" content="Mitra · Mascot Bot">
+  <meta property="og:description" content="A friendly flying mascot bot you can tap, pet and chat with.">
+  <title>Mitra · Mascot Bot</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f4f1ea'/%3E%3Crect x='8' y='16' width='48' height='30' rx='15' fill='%230a0c13'/%3E%3Crect x='19' y='22' width='8' height='14' rx='4' fill='%23ff8a1f'/%3E%3Crect x='37' y='22' width='8' height='14' rx='4' fill='%23ff8a1f'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header class="top">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+        <div>
+          <h1>Mitra</h1>
+          <p>Mascot Bot <span class="by">by Invision XR Studios</span></p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="status" class="status" aria-live="polite">Loading</span>
+        <button id="soundBtn" class="icon-btn" type="button" aria-label="Turn sound off" aria-pressed="true">
+          <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none"/></svg>
+          <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none"/></svg>
+        </button>
+        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Voice and look settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="wave" fill="none" d="M4 7h10M18 7h2M4 12h3M11 12h9M4 17h12M20 17h0"/><circle cx="16" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="17" r="2"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="stage" class="stage">
+      <canvas id="view" aria-label="Mitra, a round white flying robot with a glowing screen face. Tap, pet or drag it."></canvas>
+      <div id="emotes" class="emotes" aria-hidden="true"></div>
+      <p id="hint" class="hint">Tap me · pet my head · drag me around</p>
+      <p id="caption" class="caption" aria-live="polite"></p>
+      <div id="reactions" class="reactions" role="group" aria-label="Reactions">
+        <button type="button" data-act="wave" aria-label="Wave">👋</button>
+        <button type="button" data-act="happy" aria-label="Happy">😄</button>
+        <button type="button" data-act="love" aria-label="Love">😍</button>
+        <button type="button" data-act="celebrate" aria-label="Celebrate">🎉</button>
+        <button type="button" data-act="dance" aria-label="Dance">💃</button>
+        <button type="button" data-act="spin" aria-label="Spin">🌀</button>
+        <button type="button" data-act="think" aria-label="Think">🤔</button>
+        <button type="button" data-act="surprised" aria-label="Surprised">😮</button>
+        <button type="button" data-act="wink" aria-label="Wink">😉</button>
+        <button type="button" data-act="sad" aria-label="Sad">😢</button>
+        <button type="button" data-act="angry" aria-label="Angry">😠</button>
+        <button type="button" data-act="sleepy" aria-label="Sleepy">😴</button>
+      </div>
+    </main>
+
+    <aside id="chat" class="chat" aria-label="Chat with Mitra">
+      <div id="messages" class="messages" role="log" aria-live="polite"></div>
+      <div id="chips" class="chips"></div>
+      <form id="chatForm" class="composer" autocomplete="off">
+        <button id="micBtn" class="icon-btn mic" type="button" aria-label="Speak your message" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path class="wave" fill="none" d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+        </button>
+        <input id="chatInput" type="text" inputmode="text" enterkeyhint="send" maxlength="240" placeholder="Say something to Mitra…" aria-label="Message">
+        <button class="send" type="submit" aria-label="Send">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2 20 4l-6.6 16.3-2.6-6.9-7.3-2.2z"/></svg>
+        </button>
+      </form>
+    </aside>
+  </div>
+
+  <div id="start" class="start">
+    <div class="start-card">
+      <span class="brand-mark big" aria-hidden="true"><i></i><i></i></span>
+      <h2>Meet Mitra</h2>
+      <p>A friendly flying mascot bot. Tap, pet and chat. Turn your sound on, Mitra talks!</p>
+      <button id="startBtn" type="button" disabled>Loading…</button>
+    </div>
+  </div>
+
+  <dialog id="settings" class="settings">
+    <form method="dialog">
+      <header>
+        <h2>Voice and look</h2>
+        <button class="icon-btn" value="close" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="wave" fill="none" d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <label>Voice
+        <select id="voiceSelect"></select>
+      </label>
+      <p id="voiceNote" class="note"></p>
+      <label>Pitch <output id="pitchOut"></output>
+        <input id="pitch" type="range" min="0.8" max="1.8" step="0.05">
+      </label>
+      <label>Speed <output id="rateOut"></output>
+        <input id="rate" type="range" min="0.7" max="1.3" step="0.05">
+      </label>
+      <button id="testVoice" type="button" class="ghost">Hear the voice</button>
+      <fieldset>
+        <legend>Eye colour</legend>
+        <div id="swatches" class="swatches">
+          <button type="button" data-color="#ff8a1f" style="--c:#ff8a1f" aria-label="Orange"></button>
+          <button type="button" data-color="#35d6ff" style="--c:#35d6ff" aria-label="Blue"></button>
+          <button type="button" data-color="#ff5fa2" style="--c:#ff5fa2" aria-label="Pink"></button>
+          <button type="button" data-color="#7dff6a" style="--c:#7dff6a" aria-label="Green"></button>
+          <button type="button" data-color="#ffffff" style="--c:#ffffff" aria-label="White"></button>
+        </div>
+      </fieldset>
+      <label class="check"><input id="barsMouth" type="checkbox"> Equalizer mouth</label>
+    </form>
+  </dialog>
+
+  <noscript><p class="fatal">This demo needs JavaScript.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

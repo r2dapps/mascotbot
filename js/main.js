@@ -1,0 +1,432 @@
+// Wires the page together: the 3D bot, touch reactions, the voice and the chat.
+import { Bot, GESTURES } from './bot.js';
+import { EXPRESSIONS } from './face.js';
+import { Speech, stripTags } from './speech.js';
+import { Brain, BOT_NAME } from './brain.js';
+import { attachInteractions } from './interact.js';
+import * as sfx from './sfx.js';
+
+const $ = (id) => document.getElementById(id);
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const rand = (a, b) => a + Math.random() * (b - a);
+
+const el = {
+  stage: $('stage'), canvas: $('view'), emotes: $('emotes'), hint: $('hint'), caption: $('caption'), status: $('status'),
+  reactions: $('reactions'), messages: $('messages'), chips: $('chips'), form: $('chatForm'), input: $('chatInput'),
+  mic: $('micBtn'), sound: $('soundBtn'), settingsBtn: $('settingsBtn'), settings: $('settings'), start: $('start'), startBtn: $('startBtn'),
+  voiceSelect: $('voiceSelect'), voiceNote: $('voiceNote'), pitch: $('pitch'), pitchOut: $('pitchOut'), rate: $('rate'), rateOut: $('rateOut'),
+  testVoice: $('testVoice'), swatches: $('swatches'), bars: $('barsMouth'),
+};
+
+const speech = new Speech();
+const brain = new Brain();
+let bot;
+
+try {
+  bot = new Bot(el.canvas);
+} catch (err) {
+  fatal('This demo needs WebGL, which this browser or device has switched off.');
+  throw err;
+}
+
+const state = { started: false, lastActive: performance.now(), lastQuip: 0, asleep: false, nextIdle: 6, petting: false, petEmote: 0, captionTimer: 0 };
+
+function fatal(message) {
+  const p = document.createElement('p');
+  p.className = 'fatal';
+  p.textContent = message;
+  document.body.append(p);
+}
+
+// ------------------------------------------------------------------ Layout
+
+// Phones shrink the visible area when the keyboard opens; follow it so the input stays in view.
+function fitViewport() {
+  const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  document.documentElement.style.setProperty('--app-h', h + 'px');
+  window.scrollTo(0, 0);
+}
+fitViewport();
+window.visualViewport?.addEventListener('resize', fitViewport);
+window.addEventListener('resize', fitViewport);
+
+new ResizeObserver(() => bot.resize(el.stage.clientWidth, el.stage.clientHeight)).observe(el.stage);
+bot.resize(el.stage.clientWidth, el.stage.clientHeight);
+
+// ----------------------------------------------------------------- Actions
+
+function setStatus(text, stateName = '') {
+  el.status.textContent = text;
+  el.status.dataset.state = stateName;
+}
+
+function emote(symbol, count = 1) {
+  for (let i = 0; i < count; i++) {
+    setTimeout(() => {
+      const p = bot.screenPosition();
+      const s = document.createElement('span');
+      s.className = 'emote';
+      s.textContent = symbol;
+      s.style.left = p.x + rand(-26, 26) + 'px';
+      s.style.top = p.y + rand(-8, 8) + 'px';
+      s.style.setProperty('--dx', rand(-40, 40) + 'px');
+      s.addEventListener('animationend', () => s.remove());
+      el.emotes.append(s);
+    }, i * 170);
+  }
+}
+
+// Carries out one tag: a gesture, an expression or a special move.
+function act(name, hold = 3.5) {
+  if (GESTURES[name]) {
+    bot.play(name);
+    const paired = { wave: 'happy', celebrate: 'excited', spin: 'excited', dance: 'excited', think: 'thinking' }[name];
+    if (paired) bot.setExpression(paired, GESTURES[name]);
+    if (name === 'celebrate') { sfx.play('cheer'); emote('🎉', 3); }
+    else if (name === 'spin') sfx.play('whoosh');
+    else if (name === 'dance') emote('🎵', 3);
+    return;
+  }
+  if (name === 'boost') { bot.boost(); sfx.play('thrust'); return; }
+  if (name === 'hop') { bot.hop(); return; }
+  if (EXPRESSIONS[name]) {
+    bot.setExpression(name, hold);
+    if (name === 'love') emote('❤️', 3);
+    else if (name === 'angry') emote('💢');
+    else if (name === 'sleepy') emote('💤');
+    else if (name === 'surprised') emote('❗');
+  }
+}
+
+function showCaption(text) {
+  clearTimeout(state.captionTimer);
+  el.caption.textContent = text;
+  el.caption.classList.add('show');
+}
+
+function hideCaption(delay = 900) {
+  clearTimeout(state.captionTimer);
+  state.captionTimer = setTimeout(() => el.caption.classList.remove('show'), delay);
+}
+
+// Makes the bot say a line aloud. Tags in the text fire as the sentence reaches them.
+function say(text, { toChat = true } = {}) {
+  const clean = stripTags(text).text.replace(/\s+/g, ' ');
+  if (toChat) addMessage('bot', clean);
+  showCaption(clean);
+  setStatus('Talking', 'talking');
+  const voiceless = !speech.supported || !speech.voices.length;
+  speech.speak(text, {
+    onTag: (tag) => act(tag),
+    onWord: () => { if (voiceless) sfx.play('blip'); },
+    onEnd: () => { hideCaption(); setStatus(state.asleep ? 'Asleep' : 'Online', state.asleep ? 'asleep' : ''); },
+  });
+}
+
+// A short remark in reaction to a touch. Never talks over a chat answer, and not too often.
+function quip(lines) {
+  const now = performance.now();
+  if (speech.speaking || now - state.lastQuip < 3200) return;
+  state.lastQuip = now;
+  say(pick(lines), { toChat: false });
+}
+
+function wake() {
+  state.lastActive = performance.now();
+  if (!state.asleep) return false;
+  state.asleep = false;
+  bot.setAsleep(false);
+  bot.face.defaultExpression = 'neutral';
+  bot.setExpression('surprised', 1.2);
+  bot.hop(0.7);
+  sfx.play('wow');
+  setStatus('Online');
+  quip(['Oh! I dozed off. I am awake, I am awake!', 'Huh? Oh, hello! I was just resting my eyes.']);
+  return true;
+}
+
+// ----------------------------------------------------------------- Touches
+
+function onTouchEvent(type, detail = {}) {
+  if (!state.started) return;
+  el.hint.classList.add('gone');
+  const justWoke = wake();
+  if (justWoke) return;
+
+  switch (type) {
+    case 'tap':
+      if (detail.part === 'head') {
+        bot.setExpression('happy', 1.6); bot.hop(0.55); sfx.play('giggle'); emote('✨');
+        quip(['Hehe!', 'That tickles!', 'Boop!', 'Hee hee, again!']);
+      } else if (detail.part === 'face') {
+        bot.setExpression('surprised', 1.1); bot.face.blink(2); sfx.play('boop'); emote('❗');
+        quip(['Eep! My screen!', 'Hey, no fingerprints!', 'Oho! Right on my nose.']);
+      } else if (detail.part === 'armL' || detail.part === 'armR') {
+        bot.play('wave', detail.part === 'armL'); bot.setExpression('happy', 2.2); sfx.play('boop'); emote('🖐️');
+        quip(['High five!', 'Hello hello!', 'Up top!']);
+      } else {
+        bot.boost(); bot.setExpression('surprised', 1.2); sfx.play('thrust'); emote('🔥');
+        quip(['Careful, that part is hot!', 'Whoa! Thrusters!', 'Arre, that is my engine!']);
+      }
+      break;
+
+    case 'doubletap':
+      act('spin'); emote('💫', 2);
+      quip(['Wheee!', 'Round and round!', 'Again, again!']);
+      break;
+
+    case 'poked':
+      bot.setExpression('angry', 2.6); bot.play('shake'); sfx.play('angry'); emote('💢', 2);
+      quip(['Arre! Stop poking me, na!', 'Hey hey hey! One at a time!', 'Okay, okay, I felt that!']);
+      break;
+
+    case 'longpress':
+      bot.setExpression('wink', 1.8); sfx.play('boop'); emote('😉');
+      quip(['Our little secret.', 'I see you!']);
+      break;
+
+    case 'petstart':
+      state.petting = true;
+      bot.face.defaultExpression = 'love';
+      bot.setExpression('love');
+      sfx.play('purr'); emote('❤️');
+      break;
+
+    case 'pet':
+      sfx.play('purr'); emote('❤️');
+      break;
+
+    case 'petend':
+      state.petting = false;
+      bot.face.defaultExpression = 'neutral';
+      bot.setExpression('happy', 2);
+      quip(['Aww, thank you!', 'That felt so nice.', 'More head pats, please!']);
+      break;
+
+    case 'dragstart':
+      bot.setExpression('surprised', 1.5); sfx.play('wow');
+      quip(['Whoa!', 'Where are we going?', 'Flying time!']);
+      break;
+
+    case 'dragend':
+      if (detail.speed > 1.6) {
+        act('spin'); emote('💫', 3);
+        quip(['Wheee! Again, again!', 'That was a fast one!']);
+      } else {
+        bot.setExpression('happy', 1.6); sfx.play('boop');
+        quip(['Thanks for the ride!', 'Back home I go.']);
+      }
+      break;
+  }
+}
+
+attachInteractions(bot, el.canvas, onTouchEvent);
+
+el.reactions.addEventListener('click', (e) => {
+  const button = e.target.closest('button[data-act]');
+  if (!button || !state.started) return;
+  wake();
+  sfx.play('pop');
+  act(button.dataset.act, 3);
+  if (button.dataset.act === 'sad') sfx.play('sad');
+  if (button.dataset.act === 'angry') sfx.play('angry');
+  if (button.dataset.act === 'sleepy') sfx.play('yawn');
+});
+
+// -------------------------------------------------------------------- Chat
+
+function addMessage(who, text) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + who;
+  div.textContent = text;
+  el.messages.append(div);
+  el.messages.scrollTop = el.messages.scrollHeight;
+  return div;
+}
+
+function renderChips() {
+  el.chips.replaceChildren(...brain.chips().map((label) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.addEventListener('click', () => send(label));
+    return b;
+  }));
+}
+
+async function send(raw) {
+  // Emoji on the suggestion chips are decoration, not part of the message.
+  const text = raw.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').trim();
+  if (!text || !state.started) return;
+  wake();
+  speech.stop();
+  sfx.play('pop');
+  addMessage('user', text);
+
+  const typing = document.createElement('div');
+  typing.className = 'msg bot typing';
+  typing.innerHTML = '<i></i><i></i><i></i>';
+  el.messages.append(typing);
+  el.messages.scrollTop = el.messages.scrollHeight;
+  bot.setExpression('thinking', 1.2);
+  bot.glanceAt(18, 12, 0.9);
+
+  const [reply] = await Promise.all([brain.reply(text), new Promise((r) => setTimeout(r, rand(420, 760)))]);
+  typing.remove();
+  say(reply);
+  renderChips();
+}
+
+el.form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = el.input.value;
+  el.input.value = '';
+  send(text);
+});
+
+// Speak instead of typing, where the browser can listen.
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Recognition) {
+  el.mic.hidden = false;
+  let recognition = null;
+  el.mic.addEventListener('click', () => {
+    if (recognition) { recognition.stop(); return; }
+    speech.stop();
+    recognition = new Recognition();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => { el.mic.classList.add('listening'); setStatus('Listening', 'listening'); bot.setExpression('thinking', 6); };
+    recognition.onresult = (e) => send(e.results[0][0].transcript);
+    const done = () => {
+      el.mic.classList.remove('listening');
+      if (el.status.dataset.state === 'listening') setStatus('Online');
+      bot.setExpression('neutral');
+      recognition = null;
+    };
+    recognition.onerror = done;
+    recognition.onend = done;
+    try { recognition.start(); } catch { done(); }
+  });
+}
+
+// ---------------------------------------------------------------- Settings
+
+function applyMuted(muted) {
+  speech.set('muted', muted);
+  sfx.setMuted(muted);
+  el.sound.setAttribute('aria-pressed', String(!muted));
+  el.sound.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
+}
+applyMuted(!!speech.settings.muted);
+el.sound.addEventListener('click', () => applyMuted(!speech.settings.muted));
+
+function fillVoices() {
+  const current = speech.voice;
+  el.voiceSelect.replaceChildren(...speech.voices.map((v) => {
+    const o = document.createElement('option');
+    o.value = v.voiceURI;
+    o.textContent = `${v.name.replace(/^Microsoft |^Google /, '')} (${v.lang})`;
+    o.selected = current && v.voiceURI === current.voiceURI;
+    return o;
+  }));
+  if (!speech.supported || !speech.voices.length) {
+    el.voiceNote.textContent = 'This browser has no built-in voice, so Mitra talks in beeps here. Try Chrome, Edge or Safari.';
+  } else if (!speech.hasIndianVoice) {
+    el.voiceNote.textContent = 'This device has no Indian English voice installed. For the most natural one, open this page in Microsoft Edge or on an Android phone.';
+  } else {
+    el.voiceNote.textContent = '';
+  }
+}
+speech.onVoicesChanged = fillVoices;
+fillVoices();
+
+el.voiceSelect.addEventListener('change', () => speech.set('voiceURI', el.voiceSelect.value));
+const syncSliders = () => {
+  el.pitch.value = speech.settings.pitch; el.pitchOut.textContent = (+speech.settings.pitch).toFixed(2);
+  el.rate.value = speech.settings.rate; el.rateOut.textContent = (+speech.settings.rate).toFixed(2);
+};
+syncSliders();
+el.pitch.addEventListener('input', () => { speech.set('pitch', +el.pitch.value); syncSliders(); });
+el.rate.addEventListener('input', () => { speech.set('rate', +el.rate.value); syncSliders(); });
+el.testVoice.addEventListener('click', () => say('Namaste! [wave] This is how I sound. Nice, na?', { toChat: false }));
+el.settingsBtn.addEventListener('click', () => { fillVoices(); el.settings.showModal(); });
+el.settings.addEventListener('click', (e) => { if (e.target === el.settings) el.settings.close(); });
+
+el.swatches.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-color]');
+  if (!b) return;
+  bot.face.setColor(b.dataset.color);
+  document.documentElement.style.setProperty('--accent', b.dataset.color);
+  el.swatches.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+});
+el.bars.addEventListener('change', () => { bot.face.mouthStyle = el.bars.checked ? 1 : 0; });
+
+// ------------------------------------------------------------------- Start
+
+el.startBtn.addEventListener('click', () => {
+  // Sound and speech are only allowed after a tap, so both are unlocked here.
+  sfx.unlock();
+  speech.unlock();
+  state.started = true;
+  state.lastActive = performance.now();
+  el.start.classList.add('gone');
+  bot.hop(0.8);
+  setTimeout(() => say(brain.greeting()), 350);
+  renderChips();
+});
+
+// -------------------------------------------------------------------- Loop
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+
+  speech.update(dt);
+  bot.mouth = speech.mouth;
+  bot.update(dt);
+  bot.render();
+
+  if (state.started && bot.ready) {
+    const busy = speech.speaking || bot.isGesturing || bot.dragging || state.petting;
+    if (busy) state.lastActive = now;
+
+    // Nod off after a while with nobody around.
+    if (!state.asleep && now - state.lastActive > 75000) {
+      state.asleep = true;
+      bot.setAsleep(true);
+      bot.face.defaultExpression = 'asleep';
+      bot.setExpression('asleep');
+      sfx.play('yawn');
+      setStatus('Asleep', 'asleep');
+    }
+    if (state.asleep) {
+      state.petEmote -= dt;
+      if (state.petEmote <= 0) { emote('💤'); state.petEmote = 3.2; }
+    }
+
+    // Small signs of life while waiting.
+    state.nextIdle -= dt;
+    if (state.nextIdle <= 0) {
+      state.nextIdle = rand(5, 10);
+      if (!busy && !state.asleep && !bot.pointer.active) {
+        const roll = Math.random();
+        if (roll < 0.55) bot.glanceAt(rand(-40, 40), rand(-10, 18), rand(0.8, 1.7));
+        else if (roll < 0.8) bot.face.blink(2);
+        else if (bot.face.expression === 'neutral') bot.setExpression('happy', 1.5);
+      }
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+bot.load().then(() => {
+  setStatus('Online');
+  el.startBtn.disabled = false;
+  el.startBtn.textContent = `Say hello to ${BOT_NAME}`;
+  requestAnimationFrame(frame);
+}).catch((err) => {
+  console.error(err);
+  fatal('Mitra could not be loaded. Please check your connection and reload the page.');
+});
