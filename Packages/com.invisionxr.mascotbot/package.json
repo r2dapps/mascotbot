@@ -1,0 +1,14 @@
+{
+  "name": "com.invisionxr.mascotbot",
+  "version": "1.0.0",
+  "displayName": "Invision XR Mascot Bot",
+  "description": "A drop-in flying mascot robot for VR, training and games. Procedural flight, hover, hand gestures, an animated screen face with eyes and expressions, and lip sync driven by audio, text, or both. No animation clips or bones required.",
+  "unity": "2021.3",
+  "keywords": ["mascot", "robot", "vr", "xr", "lip sync", "assistant", "guide"],
+  "author": { "name": "Invision XR Studios" },
+  "dependencies": {
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0"
+  }
+}

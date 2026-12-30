@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mascot_Face
+  m_Shader: {fileID: 4800000, guid: 90fee124fa0efa34e8d5c95c3e3107fb, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Brightness: 1.4
+    - _Gloss: 0.35
+    - _Glow: 0.7
+    - _ScanlineCount: 46
+    - _Scanlines: 0.3
+    m_Colors:
+    - _EyeColor: {r: 1, g: 0.52, b: 0.08, a: 1}
+    - _EyeL: {r: -0.62, g: 0.16, b: 0.2, a: 0.33}
+    - _EyeR: {r: 0.62, g: 0.16, b: 0.2, a: 0.33}
+    - _FaceRect: {r: 0, g: 0, b: 0, a: 10.16}
+    - _LidL: {r: 0, g: 0, b: 0, a: 0.8}
+    - _LidR: {r: 0, g: 0, b: 0, a: 0.8}
+    - _Mouth: {r: 0, g: -0.5, b: 0.26, a: 0.03}
+    - _MouthColor: {r: 1, g: 0.52, b: 0.08, a: 1}
+    - _MouthFx: {r: 0.35, g: 0.03, b: 0, a: 0}
+    - _ScreenColor: {r: 0.012, g: 0.014, b: 0.022, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

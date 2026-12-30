@@ -1,0 +1,7 @@
+{
+  "name": "InvisionXR.MascotBot.Editor",
+  "rootNamespace": "InvisionXR.Mascot.EditorTools",
+  "references": ["InvisionXR.MascotBot"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true
+}
