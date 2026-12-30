@@ -200,7 +200,15 @@ button { cursor: pointer; }
   overflow-x: auto;
   scrollbar-width: none;
   justify-content: safe center;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
 }
+.reactions.dragging, .chips.dragging { cursor: grabbing; }
+.reactions.dragging button, .chips.dragging button { pointer-events: none; }
+/* Fade the side that has more to scroll to. */
+.reactions.more-right, .chips.more-right { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
+.reactions.more-left, .chips.more-left { -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(270deg, #000 calc(100% - 44px), transparent); }
+.reactions.more-left.more-right, .chips.more-left.more-right { -webkit-mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, transparent, #000 44px, #000 calc(100% - 44px), transparent); }
 .reactions::-webkit-scrollbar { display: none; }
 .reactions button {
   flex: none;
@@ -276,6 +284,8 @@ button { cursor: pointer; }
   padding: 8px 14px;
   overflow-x: auto;
   scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
 }
 .chips::-webkit-scrollbar { display: none; }
 .chips button {
@@ -427,6 +437,42 @@ button { cursor: pointer; }
 .swatches button[aria-pressed="true"] { border-color: #fff; }
 
 .fatal { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: var(--bg); z-index: 50; margin: 0; }
+
+/* ---------------------------------------------------------------- Banner */
+
+.banner {
+  position: fixed;
+  z-index: 15;
+  top: calc(64px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100vw - 20px), 440px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 138, 31, 0.4);
+  background: rgba(20, 24, 38, 0.96);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  animation: banner-in 0.35s ease-out;
+}
+.banner[hidden] { display: none; }
+@keyframes banner-in { from { transform: translate(-50%, -16px); opacity: 0; } }
+.banner img { flex: none; border-radius: 10px; }
+.banner p { flex: 1; min-width: 0; margin: 0; font-size: 0.9rem; line-height: 1.3; }
+.banner-action {
+  flex: none;
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent));
+  color: #1c1206;
+  font-weight: 700;
+}
+.banner-action[hidden] { display: none; }
+.banner .icon-btn { width: 36px; height: 36px; }
 
 /* ---------------------------------------------------------------- Phones */
 

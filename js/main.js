@@ -233,6 +233,44 @@ el.reactions.addEventListener('click', (e) => {
   if (button.dataset.act === 'sleepy') sfx.play('yawn');
 });
 
+// Rows that scroll sideways (reactions, suggestions): mouse wheel and click-and-drag work as well as a swipe.
+function sideScroll(box) {
+  const hint = () => {
+    box.classList.toggle('more-left', box.scrollLeft > 4);
+    box.classList.toggle('more-right', box.scrollLeft + box.clientWidth < box.scrollWidth - 4);
+  };
+  box.addEventListener('scroll', hint, { passive: true });
+  new ResizeObserver(hint).observe(box);
+  new MutationObserver(hint).observe(box, { childList: true });
+
+  box.addEventListener('wheel', (e) => {
+    if (box.scrollWidth <= box.clientWidth) return;
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    box.scrollLeft += delta;
+    e.preventDefault();
+  }, { passive: false });
+
+  let drag = null;
+  box.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    drag = { x: e.clientX, left: box.scrollLeft, moved: false };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) > 6) { drag.moved = true; box.classList.add('dragging'); }
+    if (drag.moved) box.scrollLeft = drag.left - dx;
+  });
+  window.addEventListener('pointerup', () => {
+    if (!drag) return;
+    drag = null;
+    // Keep buttons inert until the click that ends the drag has passed.
+    setTimeout(() => box.classList.remove('dragging'), 0);
+  });
+}
+sideScroll(el.reactions);
+sideScroll(el.chips);
+
 // -------------------------------------------------------------------- Chat
 
 function addMessage(who, text) {
@@ -414,7 +452,67 @@ el.startBtn.addEventListener('click', () => {
   bot.hop(0.8);
   setTimeout(() => say(brain.greeting()), 350);
   renderChips();
+  setTimeout(offerInstall, 6000);
 });
+
+// ------------------------------------------------------- App install, offline
+
+const banner = { box: $('banner'), text: $('bannerText'), action: $('bannerAction'), close: $('bannerClose'), onAction: null, onClose: null };
+
+function showBanner(text, actionLabel, onAction, onClose) {
+  banner.text.textContent = text;
+  banner.action.hidden = !actionLabel;
+  banner.action.textContent = actionLabel || '';
+  banner.onAction = onAction;
+  banner.onClose = onClose;
+  banner.box.hidden = false;
+}
+banner.action.addEventListener('click', () => { banner.box.hidden = true; banner.onAction?.(); });
+banner.close.addEventListener('click', () => { banner.box.hidden = true; banner.onClose?.(); });
+
+const installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const store = (key, value) => { try { localStorage.setItem(key, value); } catch { /* private mode */ } };
+let installPrompt = null;
+
+function offerInstall() {
+  if (installed || !state.started || !banner.box.hidden || stored('mascot.installDismissed')) return;
+  const dismiss = () => store('mascot.installDismissed', '1');
+  if (installPrompt) {
+    showBanner('Install Mitra as an app. It opens full screen and works offline.', 'Install', async () => {
+      const prompt = installPrompt;
+      installPrompt = null;
+      prompt.prompt();
+      const choice = await prompt.userChoice.catch(() => null);
+      if (!choice || choice.outcome !== 'accepted') dismiss();
+    }, dismiss);
+  } else if (/iphone|ipad|ipod/i.test(navigator.userAgent) && /safari/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent)) {
+    showBanner('Install Mitra: tap the Share button, then "Add to Home Screen".', '', null, dismiss);
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  offerInstall();
+});
+window.addEventListener('appinstalled', () => { installPrompt = null; banner.box.hidden = true; });
+
+if ('serviceWorker' in navigator) {
+  // Opened without a connection: this is the saved copy, so offer the latest once the connection is back.
+  const loadedOffline = !navigator.onLine;
+  navigator.serviceWorker.register('sw.js').then((registration) => {
+    window.addEventListener('online', () => {
+      registration.update().catch(() => {});
+      if (loadedOffline) showBanner('You are back online. Reload to get the latest version.', 'Reload', () => location.reload());
+    });
+  }).catch(() => { /* offline support is optional */ });
+  window.addEventListener('offline', () => {
+    const note = 'You are offline. Mitra keeps working from the saved copy.';
+    showBanner(note, '', null, null);
+    setTimeout(() => { if (banner.text.textContent === note) banner.box.hidden = true; }, 5000);
+  });
+}
 
 // -------------------------------------------------------------------- Loop
 

@@ -4,11 +4,51 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#0a0c13">
-  <meta name="description" content="Meet Mitra, a friendly flying mascot bot. Tap, pet and chat with a 3D character that talks back.">
-  <meta property="og:title" content="Mitra · Mascot Bot">
-  <meta property="og:description" content="A friendly flying mascot bot you can tap, pet and chat with.">
-  <title>Mitra · Mascot Bot</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23f4f1ea'/%3E%3Crect x='8' y='16' width='48' height='30' rx='15' fill='%230a0c13'/%3E%3Crect x='19' y='22' width='8' height='14' rx='4' fill='%23ff8a1f'/%3E%3Crect x='37' y='22' width='8' height='14' rx='4' fill='%23ff8a1f'/%3E%3C/svg%3E">
+  <meta name="description" content="Meet Mitra, a friendly 3D mascot bot by Invision XR Studios. Tap, pet and chat with a flying robot that talks back, reacts to touch and lip syncs as it speaks.">
+  <meta name="keywords" content="mascot bot, 3D robot, interactive mascot, talking robot, virtual assistant character, VR training mascot, Unity mascot, Invision XR Studios">
+  <meta name="author" content="Invision XR Studios">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://r2dapps.github.io/mascotbot/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Mitra · Mascot Bot">
+  <meta property="og:url" content="https://r2dapps.github.io/mascotbot/">
+  <meta property="og:title" content="Mitra · The friendly mascot bot">
+  <meta property="og:description" content="Tap, pet and chat with a flying 3D robot that talks back.">
+  <meta property="og:image" content="https://r2dapps.github.io/mascotbot/icons/share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Mitra, a round white robot with glowing orange eyes">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Mitra · The friendly mascot bot">
+  <meta name="twitter:description" content="Tap, pet and chat with a flying 3D robot that talks back.">
+  <meta name="twitter:image" content="https://r2dapps.github.io/mascotbot/icons/share.png">
+
+  <title>Mitra · Interactive 3D Mascot Bot You Can Talk To</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mitra">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Mitra · Mascot Bot",
+    "url": "https://r2dapps.github.io/mascotbot/",
+    "description": "A friendly 3D mascot bot you can tap, pet and chat with. It talks back, reacts to touch and lip syncs as it speaks.",
+    "applicationCategory": "EntertainmentApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript and WebGL",
+    "image": "https://r2dapps.github.io/mascotbot/icons/share.png",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "creator": { "@type": "Organization", "name": "Invision XR Studios" }
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
@@ -87,6 +127,15 @@
       <p>A friendly flying mascot bot. Tap, pet and chat. Turn your sound on, Mitra talks!</p>
       <button id="startBtn" type="button" disabled>Loading…</button>
     </div>
+  </div>
+
+  <div id="banner" class="banner" role="status" hidden>
+    <img src="icons/icon-192.png" alt="" width="36" height="36">
+    <p id="bannerText"></p>
+    <button id="bannerAction" type="button" class="banner-action"></button>
+    <button id="bannerClose" type="button" class="icon-btn" aria-label="Dismiss">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="wave" fill="none" d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
   </div>
 
   <dialog id="settings" class="settings">

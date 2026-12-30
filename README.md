@@ -12,6 +12,7 @@ A friendly flying mascot bot you can tap, pet, drag and chat with, running entir
 - **Voice**: speaks through the browser's built-in speech engine and picks an Indian English voice when the device has one.
 - **Chat**: type or speak a message and Mitra answers with gestures and expressions.
 - **Responsive**: desktop, tablet and phone, portrait and landscape.
+- **Installable**: can be added to the home screen as an app, works offline, and picks up new versions whenever it is opened with a connection.
 
 ## Run it locally
 
