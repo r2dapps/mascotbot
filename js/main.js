@@ -294,15 +294,35 @@ if (Recognition) {
     speech.stop();
     recognition = new Recognition();
     recognition.lang = 'en-IN';
-    recognition.interimResults = false;
+    recognition.interimResults = true;
+    recognition.continuous = false;
     recognition.maxAlternatives = 1;
-    recognition.onstart = () => { el.mic.classList.add('listening'); setStatus('Listening', 'listening'); bot.setExpression('thinking', 6); };
-    recognition.onresult = (e) => send(e.results[0][0].transcript);
+    let heard = '';
+    recognition.onstart = () => {
+      el.mic.classList.add('listening');
+      setStatus('Listening', 'listening');
+      bot.setExpression('thinking', 8);
+      el.input.value = '';
+      el.input.placeholder = 'Listening…';
+    };
+    // Show the words in the text field as they are recognised. Nothing is sent until you stop talking.
+    recognition.onresult = (e) => {
+      heard = Array.from(e.results).map((r) => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
+      el.input.value = heard;
+    };
+    let finished = false;
     const done = () => {
+      if (finished) return;
+      finished = true;
       el.mic.classList.remove('listening');
+      el.input.placeholder = 'Say something to Mitra…';
       if (el.status.dataset.state === 'listening') setStatus('Online');
       bot.setExpression('neutral');
       recognition = null;
+      if (heard) {
+        el.input.value = '';
+        send(heard);
+      }
     };
     recognition.onerror = done;
     recognition.onend = done;
