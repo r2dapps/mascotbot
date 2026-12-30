@@ -222,12 +222,12 @@ export class Bot {
     c.width = c.height = 128;
     const g = c.getContext('2d');
     const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    grad.addColorStop(0, 'rgba(255,140,40,0.55)');
-    grad.addColorStop(0.35, 'rgba(255,120,30,0.18)');
-    grad.addColorStop(1, 'rgba(255,120,30,0)');
+    grad.addColorStop(0, 'rgba(255,255,255,0.55)');
+    grad.addColorStop(0.35, 'rgba(255,255,255,0.18)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, 128, 128);
-    const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0xff8228, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
     this.shadow.rotation.x = -Math.PI / 2;
     this.scene.add(this.shadow);
@@ -313,6 +313,15 @@ export class Bot {
   // ------------------------------------------------------------------ Actions
 
   setExpression(name, hold = 0) { if (this.face) this.face.setExpression(name, hold); }
+
+  // Colour of the thruster flames, the light they throw and the glow on the floor.
+  setFlameColor(hex) {
+    const c = new THREE.Color(hex);
+    this.flameMaterial.uniforms.uColor.value.copy(c);
+    this.flameMaterial.uniforms.uCore.value.copy(c).lerp(new THREE.Color(1, 1, 1), 0.75);
+    this.thrusterLight.color.copy(c);
+    this.shadow.material.color.copy(c);
+  }
 
   play(name, mirror = false) {
     if (!GESTURES[name]) return;

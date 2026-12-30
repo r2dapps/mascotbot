@@ -402,7 +402,20 @@ button { cursor: pointer; }
   color: var(--accent-2);
   font-weight: 700;
 }
-.swatches { display: flex; gap: 10px; }
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.swatches input[type="color"] {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  background: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+.swatches input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+.swatches input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.swatches input[type="color"]::-moz-color-swatch { border: 0; border-radius: 50%; }
 .swatches button {
   width: 34px;
   height: 34px;

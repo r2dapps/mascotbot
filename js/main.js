@@ -15,7 +15,7 @@ const el = {
   reactions: $('reactions'), messages: $('messages'), chips: $('chips'), form: $('chatForm'), input: $('chatInput'),
   mic: $('micBtn'), sound: $('soundBtn'), settingsBtn: $('settingsBtn'), settings: $('settings'), start: $('start'), startBtn: $('startBtn'),
   voiceSelect: $('voiceSelect'), voiceNote: $('voiceNote'), pitch: $('pitch'), pitchOut: $('pitchOut'), rate: $('rate'), rateOut: $('rateOut'),
-  testVoice: $('testVoice'), swatches: $('swatches'), bars: $('barsMouth'),
+  testVoice: $('testVoice'), swatches: $('swatches'), eyeCustom: $('eyeCustom'), flameSwatches: $('flameSwatches'), flameCustom: $('flameCustom'), bars: $('barsMouth'),
 };
 
 const speech = new Speech();
@@ -353,14 +353,34 @@ el.testVoice.addEventListener('click', () => say('Namaste! [wave] This is how I 
 el.settingsBtn.addEventListener('click', () => { fillVoices(); el.settings.showModal(); });
 el.settings.addEventListener('click', (e) => { if (e.target === el.settings) el.settings.close(); });
 
-el.swatches.addEventListener('click', (e) => {
-  const b = e.target.closest('button[data-color]');
-  if (!b) return;
-  bot.face.setColor(b.dataset.color);
-  document.documentElement.style.setProperty('--accent', b.dataset.color);
-  el.swatches.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-});
-el.bars.addEventListener('change', () => { bot.face.mouthStyle = el.bars.checked ? 1 : 0; });
+// Look: eye colour, flame colour and mouth style, remembered between visits.
+const look = { eye: '#ff8a1f', flame: '#ff6a0d', bars: false };
+try { Object.assign(look, JSON.parse(localStorage.getItem('mascot.look') || '{}')); } catch { /* first visit */ }
+
+function applyLook(save = true) {
+  bot.face.setColor(look.eye);
+  bot.setFlameColor(look.flame);
+  bot.face.mouthStyle = look.bars ? 1 : 0;
+  document.documentElement.style.setProperty('--accent', look.eye);
+  el.bars.checked = look.bars;
+  el.eyeCustom.value = look.eye;
+  el.flameCustom.value = look.flame;
+  const mark = (box, value) => box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.color === value)));
+  mark(el.swatches, look.eye);
+  mark(el.flameSwatches, look.flame);
+  if (save) { try { localStorage.setItem('mascot.look', JSON.stringify(look)); } catch { /* private mode */ } }
+}
+
+function colourPicker(box, custom, key) {
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-color]');
+    if (b) { look[key] = b.dataset.color; applyLook(); }
+  });
+  custom.addEventListener('input', () => { look[key] = custom.value; applyLook(); });
+}
+colourPicker(el.swatches, el.eyeCustom, 'eye');
+colourPicker(el.flameSwatches, el.flameCustom, 'flame');
+el.bars.addEventListener('change', () => { look.bars = el.bars.checked; applyLook(); });
 
 // ------------------------------------------------------------------- Start
 
@@ -422,6 +442,7 @@ function frame(now) {
 }
 
 bot.load().then(() => {
+  applyLook(false);
   setStatus('Online');
   el.startBtn.disabled = false;
   el.startBtn.textContent = `Say hello to ${BOT_NAME}`;
